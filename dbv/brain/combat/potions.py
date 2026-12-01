@@ -20,6 +20,12 @@ for _kind, _threshold in (("health", 60.0), ("ki", 40.0)):
                      f"{_kind}_cooldown": 0.0, f"{_kind}_mode": "use"})
 
 
+# Reaction delay: once a rule's condition holds, wait a random time in
+# [delay_min, delay_max] seconds before using the item. Re-rolled for each use.
+RULE_DEFAULTS = {"delay_min": 0.0, "delay_max": 0.0}
+MAX_DELAY = 60
+
+
 def _number(value, label, low, high):
     if (isinstance(value, bool) or not isinstance(value, (int, float))
             or not math.isfinite(value) or not low <= value <= high):
@@ -54,9 +60,11 @@ def validate_config(values, *, require_cooldowns=False):
         raise ValueError("rules must be a list with at most 32 entries")
     ids = set()
     fields = {"id", "enabled", "resource", "item_id", "threshold", "jitter", "interval", "cooldown", "mode"}
+    rules = [{**RULE_DEFAULTS, **rule} if isinstance(rule, dict) else rule for rule in rules]
     for rule in rules:
-        if not isinstance(rule, dict) or set(rule) != fields:
-            raise ValueError("A rule must contain id, enabled, resource, item_id, threshold, jitter, interval, cooldown and mode")
+        if not isinstance(rule, dict) or set(rule) != fields | set(RULE_DEFAULTS):
+            raise ValueError("A rule must contain id, enabled, resource, item_id, threshold, jitter, interval, cooldown and mode"
+                             " (delay_min and delay_max are optional)")
         rid = rule["id"]
         if not isinstance(rid, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", rid) or rid in ids:
             raise ValueError("Rule IDs must be unique, 1–64 letters, digits, underscores or hyphens")
@@ -68,11 +76,19 @@ def validate_config(values, *, require_cooldowns=False):
         for field, low, high in (("threshold", 1, 100), ("jitter", 0, 30), ("interval", .1, 3600), ("cooldown", 0, 3600)):
             if field != "cooldown" or rule[field] is not None:
                 _number(rule[field], f"{rid}.{field}", low, high)
+        for field in RULE_DEFAULTS:
+            _number(rule[field], f"{rid}.{field}", 0, MAX_DELAY)
+        if rule["delay_min"] > rule["delay_max"]:
+            raise ValueError(f"{rid}.delay_min must not exceed {rid}.delay_max")
         if require_cooldowns and rule["enabled"] and rule_cooldown(rule, cfg) <= 0:
             raise ValueError(f"Set the verified cooldown for rule {rid} ({ITEMS[rule['item_id']]}) before enabling")
     if "rules" in cfg:
         cfg["rules"] = [dict(rule) for rule in rules]
     return cfg
+
+
+def rule_delay_range(rule):
+    return rule.get("delay_min", 0) or 0, rule.get("delay_max", 0) or 0
 
 
 class PotionScheduler:
@@ -86,6 +102,17 @@ class PotionScheduler:
         self.last_gap = {}
         self.last_shared = 0.0
         self.last_stats = {}
+        # Rule ID -> (delay range, monotonic time when its rolled delay ends).
+        self.delays = {}
+
+    def reaction_due(self, rule, now):
+        """Return when the rule may act after its condition started holding."""
+        rid, bounds = rule["id"], rule_delay_range(rule)
+        pending = self.delays.get(rid)
+        if pending is None or pending[0] != bounds:
+            low, high = bounds
+            pending = self.delays[rid] = (bounds, now + (self.uniform(low, high) if high > 0 else 0))
+        return pending[1]
 
     def threshold(self, rule):
         rid = rule["id"]
@@ -106,6 +133,7 @@ class PotionScheduler:
         active_ids = {r["id"] for r in rules}
         self.thresholds = {k: v for k, v in self.thresholds.items() if k in active_ids}
         self.threshold_config = {k: v for k, v in self.threshold_config.items() if k in active_ids}
+        self.delays = {k: v for k, v in self.delays.items() if k in active_ids}
         for rule in rules:
             if not rule["enabled"]:
                 continue
@@ -116,6 +144,8 @@ class PotionScheduler:
             if cap <= 0 or not math.isfinite(value) or not math.isfinite(cap) or value < 0:
                 continue
             if value / cap * 100 >= threshold:
+                # The condition ended (e.g. Ki came back): the next drop rolls a new delay.
+                self.delays.pop(rule["id"], None)
                 continue
             # A second condition for the same item cannot shorten its cooldown.
             item_cooldown = max((rule_cooldown(r, cfg) for r in rules if r["enabled"] and r["item_id"] == item), default=0)
@@ -123,6 +153,8 @@ class PotionScheduler:
             if now - self.last_use.get(item, -math.inf) < gap or stamp <= self.last_stats.get(item, 0):
                 continue
             if rule["mode"] == "self" and not getattr(gs, "player_id", 0):
+                continue
+            if now < self.reaction_due(rule, now):
                 continue
             return rule
         return None
@@ -147,6 +179,7 @@ class PotionScheduler:
         self.last_stats[item_id] = stamp
         for entry in relevant:
             self.thresholds.pop(entry["id"], None)
+            self.delays.pop(entry["id"], None)
 
     def record_use(self, kind, cfg, now, stamp):
         rule = next(r for r in rules_from_config(cfg) if r["id"] == kind)

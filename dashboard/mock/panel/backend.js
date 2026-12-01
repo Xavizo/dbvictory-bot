@@ -43,7 +43,7 @@
     { name: "auto_potions", description: "Priority HP/Ki healing rules: Special Health Potion, Special Ki Potion and Senzu.", enabled: true,
       config: { shared_cooldown: 1, rules: [
         { id: "hp", enabled: true, resource: "hp", item_id: 10161, threshold: 60, jitter: 5, cooldown: 1, interval: 1, mode: "use" },
-        { id: "ki", enabled: true, resource: "ki", item_id: 10160, threshold: 40, jitter: 5, cooldown: 1, interval: 1, mode: "use" },
+        { id: "ki", enabled: true, resource: "ki", item_id: 10160, threshold: 40, jitter: 15, cooldown: 1, interval: 1, delay_min: 0.3, delay_max: 1.5, mode: "use" },
         { id: "senzu", enabled: true, resource: "hp", item_id: 8465, threshold: 25, jitter: 0, cooldown: null, interval: 1, mode: "self" }] } },
     { name: "auto_hunter_knife", description: "Hunter Knife 5908 · świeże ciała z listy w panelu.", enabled: true, config: { corpses } },
     { name: "auto_barrier_band", description: "Barrier Band 3051: uzupełnia pusty slot; aktywny band ma ID 3088.", enabled: false, config: { slot: "ring" } },

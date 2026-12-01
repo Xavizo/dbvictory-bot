@@ -294,3 +294,50 @@ def test_old_senzu_postpone_flag_is_dropped_and_senzu_for_ki_is_immediate():
     assert timer.next_rule(cfg, stats(hp=100, mana=100), 10, 100) is None
     # A sudden drop from full Ki to zero with full HP no longer holds the Senzu.
     assert timer.next_rule(cfg, stats(hp=100, mana=0, stats_updated_at=100.1), 10.1, 100.1)["id"] == "ki"
+
+
+def test_reaction_delay_is_random_per_drop_and_rerolled_after_each_use():
+    rolls = iter([1.0, .5])
+    calls = []
+    def uniform(low, high):
+        calls.append((low, high))
+        return next(rolls) if (low, high) == (.3, 1.5) else high
+    cfg = validate_config({"rules": [rule("senzu", 8465, resource="ki", threshold=40, cooldown=1,
+                                          delay_min=.3, delay_max=1.5)]}, require_cooldowns=True)
+    timer = PotionScheduler(uniform); gs = stats(mana=30)
+    assert timer.next_rule(cfg, gs, 10, 100) is None          # delay of 1.0 s starts now
+    assert timer.next_rule(cfg, gs, 10.9, 100) is None
+    assert timer.next_rule(cfg, gs, 11, 100)["id"] == "senzu"
+    timer.record_use("senzu", cfg, 11, 100)
+    gs.stats_updated_at = 101
+    assert timer.next_rule(cfg, gs, 12, 101) is None          # new roll: 0.5 s
+    assert timer.next_rule(cfg, gs, 12.5, 101)["id"] == "senzu"
+    assert calls.count((.3, 1.5)) == 2
+
+
+def test_reaction_delay_restarts_when_the_condition_ends():
+    rolls = iter([1.0, 1.0])
+    cfg = validate_config({"rules": [rule("senzu", 8465, resource="ki", threshold=40, cooldown=1,
+                                          delay_min=1, delay_max=1)]})
+    timer = PotionScheduler(lambda low, high: next(rolls) if low == 1 else high); gs = stats(mana=30)
+    assert timer.next_rule(cfg, gs, 10, 100) is None
+    gs.mana = 80
+    assert timer.next_rule(cfg, gs, 10.5, 100) is None
+    gs.mana = 30
+    assert timer.next_rule(cfg, gs, 10.6, 100) is None
+    assert timer.next_rule(cfg, gs, 11.2, 100) is None        # not the first drop's deadline
+    assert timer.next_rule(cfg, gs, 11.6, 100)["id"] == "senzu"
+
+
+def test_reaction_delay_waits_without_blocking_other_rules_and_defaults_to_none():
+    cfg = validate_config({"rules": [rule("senzu", 8465, delay_min=2, delay_max=2), rule()]})
+    timer = PotionScheduler(lambda low, high: high); gs = stats(hp=30)
+    assert timer.next_rule(cfg, gs, 10, 100)["id"] == "hp"
+    assert validate_config({"rules": [rule()]})["rules"][0] | {} == {**rule(), "delay_min": 0.0, "delay_max": 0.0}
+
+
+@pytest.mark.parametrize("delays", [{"delay_min": 2, "delay_max": 1}, {"delay_min": -1},
+                                     {"delay_max": 61}, {"delay_max": "1"}, {"delay_min": True}])
+def test_invalid_reaction_delays_are_rejected(delays):
+    with pytest.raises(ValueError):
+        validate_config({"rules": [rule(**delays)]})
