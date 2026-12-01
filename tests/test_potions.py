@@ -341,3 +341,17 @@ def test_reaction_delay_waits_without_blocking_other_rules_and_defaults_to_none(
 def test_invalid_reaction_delays_are_rejected(delays):
     with pytest.raises(ValueError):
         validate_config({"rules": [rule(**delays)]})
+
+
+def test_reaction_delay_restarts_when_the_condition_ends_during_a_shared_cooldown():
+    cfg = validate_config({"shared_cooldown": 2, "rules": [
+        rule("senzu", 8465, resource="ki", threshold=40, cooldown=1, delay_min=5, delay_max=5), rule(cooldown=30)]})
+    timer = PotionScheduler(lambda low, high: high); gs = stats(hp=30, mana=30)
+    assert timer.next_rule(cfg, gs, 10, 100)["id"] == "hp"   # Senzu delay runs until 15
+    timer.record_use("hp", cfg, 10, 100)
+    gs.mana, gs.stats_updated_at = 80, 101
+    assert timer.next_rule(cfg, gs, 11, 101) is None          # shared cooldown, Ki recovered
+    gs.mana, gs.stats_updated_at = 30, 102
+    assert timer.next_rule(cfg, gs, 12, 102) is None
+    assert timer.next_rule(cfg, gs, 15, 102) is None          # Senzu waits for its new delay
+    assert timer.next_rule(cfg, gs, 17, 102)["id"] == "senzu"

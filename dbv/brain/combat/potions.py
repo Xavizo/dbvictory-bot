@@ -123,30 +123,31 @@ class PotionScheduler:
             self.threshold_config[rid] = signature
         return self.thresholds[rid]
 
+    def condition_holds(self, rule, gs):
+        current, maximum = ("hp", "max_hp") if rule["resource"] == "hp" else ("mana", "max_mana")
+        value, cap = getattr(gs, current), getattr(gs, maximum)
+        if cap <= 0 or not math.isfinite(value) or not math.isfinite(cap) or value < 0:
+            return False
+        return value / cap * 100 < self.threshold(rule)
+
     def next_rule(self, cfg, gs, now, wall_time):
         stamp = getattr(gs, "stats_updated_at", 0)
         if (not stamp or not 0 <= wall_time - stamp <= 5 or gs.max_hp <= 0 or not 0 < gs.hp <= gs.max_hp):
             return None
         rules = rules_from_config(cfg)
-        if now - self.last_any < max(cfg["shared_cooldown"], self.last_shared):
-            return None
         active_ids = {r["id"] for r in rules}
         self.thresholds = {k: v for k, v in self.thresholds.items() if k in active_ids}
         self.threshold_config = {k: v for k, v in self.threshold_config.items() if k in active_ids}
-        self.delays = {k: v for k, v in self.delays.items() if k in active_ids}
+        holding = {r["id"] for r in rules if r["enabled"] and self.condition_holds(r, gs)}
+        # A condition that ended (e.g. Ki came back), even during a cooldown,
+        # makes the next drop roll a new delay instead of reusing the old one.
+        self.delays = {k: v for k, v in self.delays.items() if k in holding}
+        if now - self.last_any < max(cfg["shared_cooldown"], self.last_shared):
+            return None
         for rule in rules:
-            if not rule["enabled"]:
+            if rule["id"] not in holding:
                 continue
             item = rule["item_id"]
-            threshold = self.threshold(rule)
-            current, maximum = ("hp", "max_hp") if rule["resource"] == "hp" else ("mana", "max_mana")
-            value, cap = getattr(gs, current), getattr(gs, maximum)
-            if cap <= 0 or not math.isfinite(value) or not math.isfinite(cap) or value < 0:
-                continue
-            if value / cap * 100 >= threshold:
-                # The condition ended (e.g. Ki came back): the next drop rolls a new delay.
-                self.delays.pop(rule["id"], None)
-                continue
             # A second condition for the same item cannot shorten its cooldown.
             item_cooldown = max((rule_cooldown(r, cfg) for r in rules if r["enabled"] and r["item_id"] == item), default=0)
             gap = max(item_cooldown, rule["interval"], self.last_gap.get(item, 0))
