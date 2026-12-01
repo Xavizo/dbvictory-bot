@@ -607,6 +607,7 @@
  "common.done": "Gotowe",
  "knife.switch": "Automatyczny Hunter Knife",
  "knife.counts": "Z walki i XP {combat} · Wpisy Loot {loot} · Obrobione {done} · Odmowy właściciela {denied}",
+ "knife.area": "Oskórowane obszarem ulepszonego noża",
  "knife.unassigned": "Ciała bez ustalonego właściciela",
  "knife.unattributed": "Zbieg z ręcznym użyciem",
  "knife.unclassified": "Wpisy bez potwierdzonego kanału",

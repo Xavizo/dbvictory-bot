@@ -361,7 +361,13 @@ def test_worker_changes_top_layer_only_with_usable_destination():
     assert observe(12.1,(FRESH,),drop) is None and not runtime.queue.stacks
 
 
-def test_standalone_action_uses_equipped_base_knife_and_observed_effect(monkeypatch):
+@pytest.mark.parametrize("slots,where,knife", [
+    ({6: 5908}, 6, 5908),
+    ({6: 7379}, 6, 7379),
+    # The upgraded knife wins when both are carried.
+    ({6: 5908, 3: 7379}, 3, 7379),
+])
+def test_standalone_action_uses_equipped_knife_and_observed_effect(monkeypatch, slots, where, knife):
     import asyncio
     import time
     from types import SimpleNamespace as NS
@@ -377,7 +383,7 @@ def test_standalone_action_uses_equipped_base_knife_and_observed_effect(monkeypa
                automation_paused=False,settings={"actions":{"auto_hunter_knife":cfg}})
     bot = NS(state=state,player_id=100,is_connected=True,position=A)
     reader = Mock()
-    reader.snapshot.return_value = {"slots":{6:5908},"sources":[]}
+    reader.snapshot.return_value = {"slots":slots,"sources":[]}
     source = Mock()
     monkeypatch.setattr("dbv.client_bridge.passive_map_win32.ReadOnlyClient",lambda:source)
     monkeypatch.setattr("dbv.client_bridge.client_player_state.ClientPlayerReader",lambda *args:object())
@@ -407,5 +413,15 @@ def test_standalone_action_uses_equipped_base_knife_and_observed_effect(monkeypa
     bot.sleep, bot.inject_to_server = tick,send
     sample()
     asyncio.run(run(bot))
-    assert sent == [build_use_item_ex_packet(65535,6,0,5908,0,*A,2,target_item_id=FRESH)]
+    assert sent == [build_use_item_ex_packet(65535,where,0,knife,0,*A,2,target_item_id=FRESH)]
     assert source.close.call_count == 1 and gs.hunter_knife is None
+
+
+def test_upgraded_knife_counts_bodies_its_area_skinned():
+    from dbv.brain.combat.hunter_knife_action import area_skinned
+    B, C = (A[0]+1, A[1], A[2]), (A[0]+2, A[1], A[2])
+    before = {B: body_counts(tile(B, FRESH, FRESH)["items"]), C: body_counts(tile(C, FRESH)["items"])}
+    after = {B: tile(B, SPENT, SPENT), C: tile(C, FRESH)}
+    assert area_skinned(before, after) == 2
+    # A corpse that only decayed or was moved is not counted.
+    assert area_skinned(before, {B: tile(B, FRESH), C: tile(C)}) == 0

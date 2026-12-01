@@ -9,6 +9,15 @@ from dbv.brain.hunts.farming_telemetry import experience_for_level
 from dbv.brain.hunts.hunt_sightings import fresh_monster_name
 
 KNIFE = 5908
+# Hunter Knife item IDs by upgrade level ([+1], [+2], ...). Upgrades raise the
+# required Hunter Knife skill and widen the area one use affects; the bot uses
+# the best knife it finds and still targets one corpse per use.
+KNIVES = {5908: 1, 7379: 2}
+KNIVES_BEST_FIRST = tuple(sorted(KNIVES, key=KNIVES.get, reverse=True))
+# Tiles one use can affect, by upgrade level (game page): +1 1 sqm, +2 3 sqm in
+# front, +3 5 sqm front/sides, +4 6 sqm front/sides/back, +5 all around.
+# Bodies skinned by that area are counted, never targeted on a guessed facing.
+AREA_REACH = 3
 FRESH = 9068
 ROCO = 8548
 GUNSO = 910
@@ -58,7 +67,7 @@ def validate_config(cfg):
             entry = {"id": entry}
         body_id = _item_id(entry.get("id"), "ID ciała")
         after = _item_id(entry.get("skinned", SPENT), "ID ciała po oskórowaniu")
-        if body_id in (KNIFE, after):
+        if body_id in KNIVES or body_id == after:
             raise ValueError(f"ID {body_id} nie może być ciałem do skórowania.")
         clean[body_id] = {"id": body_id, "skinned": after}
         if monster_name(entry.get("monster")):
@@ -88,7 +97,7 @@ def with_learned(cfg, learned):
     spent = {c["skinned"] for c in cfg["corpses"]}
     new = []
     for body_id, (after, name) in learned.items():
-        if body_id in known or body_id in spent or after in known or body_id in (KNIFE, after):
+        if body_id in known or body_id in spent or after in known or body_id in KNIVES or body_id == after:
             continue
         entry = {"id": body_id, "skinned": after}
         if monster_name(name):
@@ -110,7 +119,7 @@ def learn_into(settings, learned, name="auto_hunter_knife"):
     if cfg is None:
         return False
     actions[name] = {**actions.get(name, {}), "corpses": cfg["corpses"]}
-    logging.getLogger(__name__).info("Hunter Knife 5908: nowe ciała z ręcznego skórowania %s", rows)
+    logging.getLogger(__name__).info("Hunter Knife: nowe ciała z ręcznego skórowania %s", rows)
     return True
 
 
@@ -142,7 +151,7 @@ class LearnedCorpses:
         self.on_record = None
 
     def record(self, body_id, skinned_id, name=None):
-        if body_id in (KNIFE, skinned_id):
+        if body_id in KNIVES or body_id == skinned_id:
             return
         with self.lock:
             self.rows[body_id] = (skinned_id, name)
@@ -209,7 +218,7 @@ def publish_feedback(game, parsed, kills, received_at):
             manual = manual_at is not None and 0 <= received_at - manual_at <= 2
             if auto or manual:
                 game.knife_denials += 1
-                logging.getLogger(__name__).info("Hunter Knife 5908: odmowa właściciela (%s)",
+                logging.getLogger(__name__).info("Hunter Knife: odmowa właściciela (%s)",
                                                 "automatyka" if auto else "ręczne użycie")
     if runtime:
         for death in kills:
@@ -231,6 +240,11 @@ def killed_on(game, position, before, window=900.0):
         if (kill.get("x"), kill.get("y"), kill.get("z")) == tuple(position) and 0 <= before - kill.get("t", 0) <= window:
             return kill.get("name") or None
     return None
+
+
+def knife_label(item_id):
+    """"Hunter Knife +2 (7379)" for a known knife ID."""
+    return f"Hunter Knife +{KNIVES[item_id]} ({item_id})"
 
 
 def body_counts(items):

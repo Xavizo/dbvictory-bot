@@ -1,5 +1,11 @@
 [
   {
+    "version":"v3.6.7",
+    "changes":[
+      {"title":"Hunter Knife +2","detail":"Bot używa też ulepszonego noża 7379 [+2], nie tylko 5908 [+1]. Gdy masz oba, wybiera +2. Ręczne skórowanie nożem +2 też uczy bota nowych ciał. Panel pokazuje poziom noża obok nazwy, a w szczegółach liczy ciała oskórowane obszarem noża +2 (3 SQM przed postacią).","en":{"title":"Hunter Knife +2","detail":"The bot also uses the upgraded knife 7379 [+2], not only 5908 [+1]. When you carry both, it picks the +2. Skinning by hand with the +2 knife also teaches the bot new corpses. The panel shows the knife's level next to its name, and its details count corpses skinned by the +2 knife's area (3 SQM in front of you)."}}
+    ]
+  },
+  {
     "version":"v3.6.2",
     "changes":[
       {"title":"Czytelniejsza Automatyka","detail":"Sekcje w Automatyce są domyślnie zwinięte; kliknij nagłówek, żeby je rozwinąć. Nagłówek ⚔ Walka jest wyrównany do lewej jak pozostałe, a ikony (?) zostały tylko tam, gdzie ustawienie naprawdę wymaga wyjaśnienia.","en":{"title":"A tidier Automation tab","detail":"Automation sections start collapsed; click a heading to open one. The ⚔ Combat heading is left-aligned like the others, and (?) icons remain only where a setting really needs explaining."}}

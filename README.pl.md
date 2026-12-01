@@ -194,6 +194,10 @@ Na zakładce **Cavebot** ustawiasz, jak bot walczy:
 Hunter Knife skóruje tylko ciała potworów zabitych przez Ciebie i potwierdza
 wypadający loot. Jest **adaptacyjny**: uczy się nowych rodzajów ciał od Ciebie.
 
+Działa z Hunter Knife **5908 [+1]** i **7379 [+2]**. Gdy masz oba, używa +2.
+Nóż +2 skóruje też ciała w swoim obszarze (3 SQM przed postacią); panel liczy
+je w szczegółach.
+
 - Panel pokazuje listę ID ciał, których używa nóż.
 - **Żeby dodać rodzaj ciała, oskóruj je raz nożem samodzielnie.** Bot zobaczy
   zmianę ciała i sam doda jego ID do listy.

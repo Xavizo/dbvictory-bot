@@ -199,6 +199,10 @@ On the **Cavebot** tab you set up how the bot fights:
 The Hunter Knife skins only corpses of monsters you killed and confirms the
 loot that drops. It is **adaptive**: it learns new corpse types from you.
 
+It works with Hunter Knife **5908 [+1]** and **7379 [+2]**. When you carry
+both, it uses the +2. A +2 knife also skins corpses in its area (3 SQM in
+front of you); the panel counts those in its details.
+
 - The panel lists the corpse IDs the knife uses.
 - **To add a corpse type, skin it once with the knife yourself.** The bot sees
   the corpse change and adds its ID to the list automatically.

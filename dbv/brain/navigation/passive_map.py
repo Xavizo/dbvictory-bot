@@ -336,6 +336,7 @@ class PassiveMapMonitor:
         if not self.state.connected:
             return
         from dbv.brain.navigation.transition_learning import WALKS, decode_command
+        from dbv.brain.combat.hunter_knife import KNIVES
         movement = opcode in WALKS or opcode in (ClientOpcode.NEW_WALK, ClientOpcode.AUTO_WALK,
                                                  ClientOpcode.STOP_WALK, ClientOpcode.FOLLOW, ClientOpcode.LOGOUT)
         if self.learner is None and not movement and opcode != ClientOpcode.USE_ITEM_EX:
@@ -343,7 +344,7 @@ class PassiveMapMonitor:
         result = self._result
         origin = result.get("center") if 0 <= time.time()-result.get("captured_at",0)<0.8 else None
         command = decode_command(opcode,reader,origin)
-        if command and command.get("kind") == "use_with" and command.get("tool_id") == 5908:
+        if command and command.get("kind") == "use_with" and command.get("tool_id") in KNIVES:
             from dbv.brain.combat.hunter_knife import manual_corpse_ids
             witness = None
             if origin and result.get("status") == "ready":
@@ -399,7 +400,7 @@ class PassiveMapMonitor:
             self._knife_witness = None
             if len(ids) == 1 and ids[0][0] == stack and ids[0][1] != original:
                 logging.getLogger(__name__).info(
-                    "Hunter Knife 5908 manual: tile=%s corpse_before=%d corpse_after=%d",
+                    "Hunter Knife manual: tile=%s corpse_before=%d corpse_after=%d",
                     pos, original, ids[0][1])
                 learned = getattr(self.state, "knife_learned", None)
                 if learned is not None:
