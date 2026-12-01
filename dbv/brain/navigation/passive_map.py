@@ -13,7 +13,7 @@ from pathlib import Path
 import struct
 import threading
 import time
-from dbv.brain.navigation.map_navigation import navigation_features, load_confirmed_types, load_location_notes, movable_container_cover
+from dbv.brain.navigation.map_navigation import navigation_features, load_confirmed_types, load_location_notes, soft_pathing_cover
 from dbv.brain.navigation.navigation_tools import has_cut_web
 from dbv import paths
 
@@ -82,7 +82,7 @@ def classify_tile(items, server_blocking):
         kind = "blocked"
     elif "ground" not in flags:
         kind = "no_ground"
-    elif "not_pathable" in flags and not movable_container_cover(items):
+    elif "not_pathable" in flags and not soft_pathing_cover(items):
         kind = "avoid"
     else:
         kind = "clear"

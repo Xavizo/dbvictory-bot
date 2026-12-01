@@ -496,3 +496,26 @@ def test_approach_rejects_unknown_path_and_stale_local_map(state,tmp_path):
     state.passive_map_monitor.snapshot=lambda:{**old(),'stale':True}
     with pytest.raises(ValueError,match='świeżej mapy'):c.prepare('a'*64,draft,False)
     assert state.game_proxy._inject_queue.empty()
+
+
+def test_fire_fields_are_walked_through_in_historical_and_live_maps():
+    import json
+    from dbv.brain.navigation.map_atlas import decode_tile
+    from dbv.brain.navigation.passive_map import classify_tile
+    ground=dict(id=4404,stack=0,flags=['ground','not_moveable'])
+    for field_id in (2118,2119,2123,2124,2131,2132,2137,2138,2140):
+        items=[ground,dict(id=field_id,stack=1,flags=['not_moveable','not_pathable'])]
+        assert classify_tile(items,False)[0]=='clear'
+        tile=dict(x=1300,y=1887,z=7,kind='avoid',items=items)
+        assert decode_tile((1300,1887,7,json.dumps(tile),0))[1]['kind']=='clear'
+        # A server-blocked tile, a wall beneath, or a missing floor still win.
+        assert classify_tile(items,True)[0]=='blocked'
+        assert classify_tile([dict(ground,flags=['ground','not_walkable']),items[1]],False)[0]=='blocked'
+        assert classify_tile(items[1:],False)[0]=='no_ground'
+    # Fields together with a loose container stay walkable; any other unpathable object does not.
+    field=dict(id=2118,stack=1,flags=['not_moveable','not_pathable'])
+    assert classify_tile([ground,field,dict(id=2519,stack=2,flags=['container','not_pathable'])],False)[0]=='clear'
+    assert classify_tile([ground,field,dict(id=611,stack=2,flags=['not_moveable','not_pathable'])],False)[0]=='avoid'
+    # Magic walls and wild growth share the ID range but are not walkable.
+    assert classify_tile([ground,dict(id=2128,stack=1,flags=['not_walkable','not_moveable'])],False)[0]=='blocked'
+    assert classify_tile([ground,dict(id=2141,stack=1,flags=['not_moveable','not_pathable'])],False)[0]=='avoid'
