@@ -16,8 +16,24 @@ _catalogue_value = {}
 _location_value = {}
 
 
-def movable_container_cover(items):
-    """A soft pathfinding flag belonging only to loose containers on walkable ground."""
+# Fire, energy and poison fields. The client marks them "not pathable" so its own
+# map-click walking steps around them, but the server lets a character walk
+# through. Seen in the atlas on ordinary ground: 2118, 2119, 2123, 2124, 2131,
+# 2132, 2137, 2138, 2140 (2120, 2125 and 2133 carry no pathing flag at all).
+# Magic walls and wild growth in this range are "not walkable" and stay blocked:
+# this list only ever lifts the pathing hint, never a collision flag.
+WALKABLE_FIELD_IDS = frozenset(range(2118, 2141))
+
+
+def walkable_field(item):
+    flags = item.get("flags", ())
+    return (item.get("id") in WALKABLE_FIELD_IDS and "not_walkable" not in flags
+            and not any(f in flags for f in ("ground", "floor_change")))
+
+
+def soft_pathing_cover(items):
+    """A soft pathfinding flag that belongs only to loose containers or walkable
+    fire/energy/poison fields lying on walkable ground."""
     if not any("ground" in item.get("flags", ()) for item in items):
         return False
     found = False
@@ -26,6 +42,9 @@ def movable_container_cover(items):
         if "not_walkable" in flags:
             return False
         if "not_pathable" in flags:
+            if walkable_field(item):
+                found = True
+                continue
             if "container" not in flags or any(f in flags for f in ("not_moveable", "ground", "floor_change")):
                 return False
             found = True

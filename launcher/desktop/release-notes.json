@@ -1,5 +1,11 @@
 [
   {
+    "version":"v3.6.6",
+    "changes":[
+      {"title":"Cavebot przechodzi przez pola ognia","detail":"Pola ognia, energii i trucizny (np. ID 2118, 2119, 2123) nie są już traktowane jako przeszkoda. Atlas pokazuje je jako wolne, a trasa prowadzi przez nie zamiast się zatrzymywać. Ściany magiczne i dzikie pnącza nadal blokują drogę.","en":{"title":"The cavebot walks through fire fields","detail":"Fire, energy and poison fields (e.g. IDs 2118, 2119, 2123) no longer count as obstacles. The Atlas shows them as free, and a route goes through them instead of stopping. Magic walls and wild growth still block the way."}}
+    ]
+  },
+  {
     "version":"v3.6.2",
     "changes":[
       {"title":"Czytelniejsza Automatyka","detail":"Sekcje w Automatyce są domyślnie zwinięte; kliknij nagłówek, żeby je rozwinąć. Nagłówek ⚔ Walka jest wyrównany do lewej jak pozostałe, a ikony (?) zostały tylko tam, gdzie ustawienie naprawdę wymaga wyjaśnienia.","en":{"title":"A tidier Automation tab","detail":"Automation sections start collapsed; click a heading to open one. The ⚔ Combat heading is left-aligned like the others, and (?) icons remain only where a setting really needs explaining."}}

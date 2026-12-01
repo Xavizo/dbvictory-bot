@@ -18,7 +18,7 @@ import uuid
 from dbv.brain.navigation.transition_learning import position,gate_entry_record,ordinary_door_variants,ordinary_door_item
 from dbv.brain.cavebot.cavebot_combat import validate_combat
 from dbv.brain.navigation.navigation_tools import WEB_ITEM_IDS, cuttable_web, has_cut_web, tool_kind, web_edge
-from dbv.brain.navigation.map_navigation import is_step_floor_tile, movable_container_cover
+from dbv.brain.navigation.map_navigation import is_step_floor_tile, soft_pathing_cover
 from dbv.brain.cavebot.recorded_rope import recorded_rope_edges
 from dbv.brain.navigation.world_minimap import tile_color, save_colors
 
@@ -287,7 +287,7 @@ def decode_tile(row, web_definitions=None):
         [cell.get(k) for k in ("x","y","z")]!=[x,y,z] or cell.get("kind") not in KINDS
         or not isinstance(cell.get("items"),list) or len(cell["items"])>16):
         raise ValueError("Nieprawidłowe pole w atlasie.")
-    if cell["kind"] == "avoid" and movable_container_cover(cell["items"]):
+    if cell["kind"] == "avoid" and soft_pathing_cover(cell["items"]):
         cell["kind"] = "clear"
     if web_definitions:
         if has_cut_web(cell['items'],web_definitions):
