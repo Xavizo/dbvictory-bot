@@ -491,3 +491,17 @@ def test_draft_api_requires_scope_origin_and_stopped_route(http_api,monkeypatch,
     assert not a.drafts()
     assert request('POST','/api/map/drafts',body=json.dumps({**payload,'operation':'restore'}),**headers)[0]==200
     assert len(a.drafts())==1
+
+
+def test_monster_standing_on_a_fire_field_is_attacked(state,tmp_path):
+    from dbv.brain.navigation.passive_map import classify_tile
+    c,cells=armed(state,tmp_path);cid,row,tile=monster(state,cells)
+    sample=state.passive_map_monitor.snapshot();cfg=c.combat.config
+    ground=dict(id=4404,stack=0,flags=['ground','not_moveable'])
+    tile['items']=[ground,dict(id=2118,stack=1,flags=['not_moveable','not_pathable'])]
+    tile['kind']=classify_tile(tile['items'],False)[0]
+    assert [m['id'] for m in eligible_monsters(state.game_state,sample,cfg)]==[cid]
+    # Any other unpathable object still keeps the monster out of reach.
+    tile['items'].append(dict(id=611,stack=2,flags=['not_moveable','not_pathable']))
+    tile['kind']=classify_tile(tile['items'],False)[0]
+    assert not eligible_monsters(state.game_state,sample,cfg)

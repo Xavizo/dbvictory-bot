@@ -2,7 +2,7 @@
   {
     "version":"v3.6.6",
     "changes":[
-      {"title":"Cavebot przechodzi przez pola ognia","detail":"Pola ognia, energii i trucizny (np. ID 2118, 2119, 2123) nie są już traktowane jako przeszkoda. Atlas pokazuje je jako wolne, a trasa prowadzi przez nie zamiast się zatrzymywać. Ściany magiczne i dzikie pnącza nadal blokują drogę.","en":{"title":"The cavebot walks through fire fields","detail":"Fire, energy and poison fields (e.g. IDs 2118, 2119, 2123) no longer count as obstacles. The Atlas shows them as free, and a route goes through them instead of stopping. Magic walls and wild growth still block the way."}}
+      {"title":"Cavebot przechodzi przez pola ognia","detail":"Pola ognia, energii i trucizny (np. ID 2118, 2119, 2123) nie są już traktowane jako przeszkoda. Atlas pokazuje je jako wolne, trasa prowadzi przez nie zamiast się zatrzymywać, a potwory stojące na takim polu są atakowane. Ściany magiczne i dzikie pnącza nadal blokują drogę.","en":{"title":"The cavebot walks through fire fields","detail":"Fire, energy and poison fields (e.g. IDs 2118, 2119, 2123) no longer count as obstacles. The Atlas shows them as free, a route goes through them instead of stopping, and monsters standing on one get attacked. Magic walls and wild growth still block the way."}}
     ]
   },
   {
