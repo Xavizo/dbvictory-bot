@@ -1319,7 +1319,8 @@ def _note_client_inventory_change():
 
 def _note_client_item_use(opcode, reader):
     tile, item_id, stack = reader.read_position(), reader.read_u16(), reader.read_u8()
-    if item_id == 5908:
+    from dbv.brain.combat.hunter_knife import KNIVES
+    if item_id in KNIVES:
         state.game_state.knife_manual_use_at = _time.monotonic()
     if item_id in HEALING_ITEMS:
         mode = "self" if opcode == ClientOpcode.USE_ON_CREATURE else "use" if opcode == ClientOpcode.USE_ITEM else "use_with"

@@ -908,10 +908,14 @@ def _cavebot_json(st):
 
 
 def _hunter_knife_json(st, gs):
+    from dbv.brain.combat.hunter_knife import KNIVES
     knife = getattr(gs, "hunter_knife", None)
     return {
         "status": knife.panel_status() if knife else "Wyłączony",
         "processed": knife.done if knife else 0,
+        "knife": ({"id": knife.knife_id, "level": KNIVES[knife.knife_id]}
+                  if knife and knife.knife_id in KNIVES else None),
+        "area_skinned": getattr(knife, "area_skinned", 0),
         "unattributed": getattr(knife, "unattributed", 0),
         "last_issue": getattr(knife, "last_issue", None),
         "unassigned_bodies": getattr(knife.queue, "unassigned_bodies", 0) if knife else 0,

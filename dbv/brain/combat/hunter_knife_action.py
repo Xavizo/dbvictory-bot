@@ -1,4 +1,4 @@
-"""Hunter Knife 5908 automation using the existing session, map and item actions."""
+"""Hunter Knife automation (any upgrade level) using the existing session, map and item actions."""
 import asyncio
 import logging
 from dataclasses import dataclass
@@ -6,7 +6,7 @@ import time
 
 from dbv.brain.cavebot.cavebot_walking import distance, walkable
 from dbv.brain.state.item_observations import observed_inputs, wait_for_inputs
-from dbv.brain.combat.hunter_knife import FRESH_BODIES, KNIFE, ROCO, SkinningQueue, apply_config, body_counts, exposed_body_action, fresh_count, skinned
+from dbv.brain.combat.hunter_knife import AREA_REACH, FRESH_BODIES, KNIVES, KNIVES_BEST_FIRST, ROCO, SKINNED_BY, knife_label, SkinningQueue, apply_config, body_counts, exposed_body_action, fresh_count, skinned
 from dbv.client_bridge.command_delivery import CommandReceipt, attempted, confirm
 from dbv.brain.cavebot.adaptive_cavebot import tool_location
 from dbv.client_bridge.protocol import build_move_item_packet, build_use_item_ex_packet
@@ -45,6 +45,8 @@ class Attempt:
     recent_spell: tuple[str, int] | None = None
     appeared: float | None = None
     retry: bool = False
+    # Fresh/skinned counts on other tiles in reach of an upgraded knife's area.
+    around: dict | None = None
 
     @property
     def layer(self):
@@ -71,6 +73,8 @@ class KnifeAutomation:
         self.frame = 0
         self.done = 0
         self.unattributed = 0
+        self.area_skinned = 0
+        self.knife_id = None
         self.last_timing_ms = None
         self.last_issue = None
         self.status = "Sprawdzam mapę i wyposażenie"
@@ -193,7 +197,7 @@ class KnifeAutomation:
         if recent_spell:
             words, elapsed_ms = recent_spell
             self.last_issue.update(spell=words, since_spell_ms=elapsed_ms)
-        logging.getLogger(__name__).info("Hunter Knife 5908: %s", self.last_issue)
+        logging.getLogger(__name__).info("Hunter Knife: %s", self.last_issue)
         self.queue.stacks.pop(attempt.source, None)
         self.pending = None
         self.status = reason
@@ -230,7 +234,9 @@ class KnifeAutomation:
                         self.last_timing_ms["delivery_wait"] = round(1000 * max(0, delivered - a.sent))
                 confirm(a.receipt, "corpse_transformed")
                 self.queue.consumed(a.source, confirmed=True)
-                self.done += 1
+                extra = area_skinned(a.around, cells) if a.around else 0
+                self.area_skinned += extra
+                self.done += 1 + extra
                 if self.group_progress_at is not None:
                     self.group_progress_at = now
                 self.pending = None
@@ -313,6 +319,10 @@ class KnifeAutomation:
                     continue
             count = sum(i["id"] == item["id"] for i in cell["items"])
             attempt = Attempt(p, item, body_counts(cell["items"]), stamp, now, drop, count)
+            if KNIVES.get(self.knife_id, 1) > 1 and not drop:
+                attempt.around = {q: body_counts(c["items"]) for q, c in cells.items()
+                                  if q != p and distance(origin, q) <= AREA_REACH
+                                  and any(i["id"] in FRESH_BODIES for i in c["items"])}
             attempt.retry = self.attempted_layers.get(p, {}).get(attempt.layer) is not None
             attempt.appeared = next((t for t, pos, _, _ in reversed(self.queue.births)
                                      if pos == p and (t, p) not in self.queue.interrupted_births), now)
@@ -323,6 +333,22 @@ class KnifeAutomation:
                 if 0 <= elapsed <= 3:
                     attempt.recent_spell = (spell["words"], round(elapsed * 1000))
             yield attempt
+
+
+def area_skinned(before, cells):
+    """Bodies an upgraded knife's area skinned on other tiles in the same use."""
+    total = 0
+    for p, counts in before.items():
+        cell = cells.get(p)
+        if not cell or "items" not in cell:
+            continue
+        after = body_counts(cell["items"])
+        for body_id in FRESH_BODIES:
+            gone = counts[body_id] - after[body_id]
+            spent = SKINNED_BY.get(body_id)
+            if gone > 0 and after[spent] - counts[spent] >= gone:
+                total += gone
+    return total
 
 
 def fresh_sample(bot):
@@ -388,8 +414,8 @@ async def run_knife(bot):
                     if reader is None:
                         if client is None:
                             client = ReadOnlyClient()
-                        reader = EquipmentReader(ClientPlayerReader(client, bot.player_id), (KNIFE,))
-                    location = tool_location(await asyncio.to_thread(reader.snapshot), (KNIFE,))
+                        reader = EquipmentReader(ClientPlayerReader(client, bot.player_id), KNIVES_BEST_FIRST)
+                    location = tool_location(await asyncio.to_thread(reader.snapshot), KNIVES_BEST_FIRST)
                 except (OSError, ValueError):
                     location = None
             if not enabled():
@@ -397,8 +423,9 @@ async def run_knife(bot):
             if location and not runtime.tool_ready:
                 runtime.status = WAITING_FOR_BODY
             runtime.tool_ready = bool(location)
+            runtime.knife_id = location[1] if location else None
             if not location:
-                runtime.status = "Brak noża 5908 w wyposażeniu lub otwartym plecaku"
+                runtime.status = "Brak Hunter Knife (5908 lub 7379) w wyposażeniu lub otwartym plecaku"
             runtime.controller = getattr(bot.state, "adaptive_cavebot", None)
             a = runtime.next(sample, now)
             if a and location:
@@ -421,17 +448,18 @@ async def run_knife(bot):
                         return False
                     if a.drop:
                         return a.drop in by_pos and safe_drop(by_pos[a.drop], original, a.source)
-                    return tool_location(reader.snapshot(), (KNIFE,)) == location
+                    return tool_location(reader.snapshot(), KNIVES_BEST_FIRST) == location
 
                 if a.drop:
                     payload = build_move_item_packet(a.source, a.item["id"], a.item["stack"], a.drop, 1)
                 else:
-                    where, _, index = location
-                    payload = build_use_item_ex_packet(*where, KNIFE, index, *a.source, a.item["stack"],
+                    where, knife, index = location
+                    payload = build_use_item_ex_packet(*where, knife, index, *a.source, a.item["stack"],
                                                        target_item_id=a.item["id"])
                 runtime.pending = a
                 runtime.status = ("Odsuwam ciało" if a.drop else
-                                  "Ponawiam użycie Hunter Knife" if a.retry else "Używam Hunter Knife")
+                                  f"Ponawiam użycie {knife_label(location[1])}" if a.retry
+                                  else f"Używam {knife_label(location[1])}")
                 await bot.inject_to_server(payload, guard=current)
                 if runtime.pending is a:
                     receipt = bot.last_receipt

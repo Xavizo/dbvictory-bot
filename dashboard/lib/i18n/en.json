@@ -607,6 +607,7 @@
  "common.done": "Done",
  "knife.switch": "Automatic Hunter Knife",
  "knife.counts": "From combat and XP {combat} · Loot entries {loot} · Processed {done} · Owner refusals {denied}",
+ "knife.area": "Skinned by the upgraded knife's area",
  "knife.unassigned": "Corpses with no known owner",
  "knife.unattributed": "Overlap with manual use",
  "knife.unclassified": "Entries with no confirmed channel",

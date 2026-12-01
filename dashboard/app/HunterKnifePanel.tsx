@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toggleAction, updateActionConfig, type BotState, type KnifeCorpse } from "@/lib/api";
 import HelpTip from "./HelpTip";
 
-const KNIFE = 5908;
+/** Hunter Knife IDs by upgrade: 5908 [+1], 7379 [+2]. */
+const KNIVES = [5908, 7379];
 const SPENT = 8141;
 
 /** "mutant wolf" → "Mutant Wolf"; the bot saves names in lower case. */
@@ -18,7 +19,7 @@ export function manualCorpse(list: KnifeCorpse[], name: string, id: string, skin
   const body = Number(id.trim()), after = skinned.trim() ? Number(skinned.trim()) : SPENT;
   const valid = (n: number) => Number.isInteger(n) && n >= 1 && n <= 65535;
   if (!monster || monster.length > 64 || /[[\]]/.test(monster)) return t("knife.badName");
-  if (!valid(body) || !valid(after) || body === KNIFE || body === after) return t("knife.badId");
+  if (!valid(body) || !valid(after) || KNIVES.includes(body) || body === after) return t("knife.badId");
   if (list.some(c => c.id === body)) return t("knife.exists", { id: body });
   if (list.some(c => c.skinned === body) || list.some(c => c.id === after)) return t("knife.badId");
   return { id: body, skinned: after, monster };
@@ -57,6 +58,7 @@ export default function HunterKnifePanel({ state, onRefresh }: {
   const details = info ? [
     t("knife.counts", { combat: info.from_combat ?? 0, loot: info.personal_loot, done: info.processed, denied: info.denied ?? 0 }),
     info.unassigned_bodies ? `${t("knife.unassigned")}: ${info.unassigned_bodies}` : "",
+    info.area_skinned ? `${t("knife.area")}: ${info.area_skinned}` : "",
     info.unattributed ? `${t("knife.unattributed")}: ${info.unattributed}` : "",
     info.unclassified_loot > 0 ? `${t("knife.unclassified")}: ${info.unclassified_loot}` : "",
     timing ? t("knife.timing", { recognition: timing.recognition, wait: timing.wait_for_use })
@@ -66,7 +68,7 @@ export default function HunterKnifePanel({ state, onRefresh }: {
   const issueText = issue ? `${t(issue.action === "skin" ? "knife.skin" : "knife.move")} · (${issue.position.join(", ")}) · ${issue.reason}`
     + (issue.spell ? ` · ${t("knife.sinceSpell", { ms: issue.since_spell_ms ?? "—", spell: issue.spell })}` : "") : "";
   return <section className="barrier-band-panel knife-panel" aria-label="Hunter Knife">
-    <div><strong>Hunter Knife</strong>
+    <div><strong>Hunter Knife{info?.knife && <span className="knife-level" title={`ID ${info.knife.id}`}>+{info.knife.level}</span>}</strong>
       {info && <small>{t("knife.stats", { done: info.processed, loot: info.personal_loot })} {details && <HelpTip text={details} label={t("knife.details")}/>}
         {issue && <> · <span className="knife-issue">{t("knife.lastIssue")}</span> <HelpTip text={issueText} label={t("knife.lastIssue")}/></>}</small>}
     </div>

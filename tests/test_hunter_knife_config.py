@@ -100,3 +100,13 @@ def test_panel_shows_names_for_default_corpses_without_saving_them():
     assert [c.get("monster") for c in shown["corpses"]] == ["fire elemental", "big ape"]
     assert {c["id"]: c["monster"] for c in shown["default_corpses"]}[MUTANT_WOLF] == "mutant wolf"
     assert validate_config({})["corpses"][0] == {"id": FRESH, "skinned": SPENT}
+
+
+def test_upgraded_knife_is_not_a_corpse():
+    from dbv.brain.combat.hunter_knife import KNIVES, KNIVES_BEST_FIRST, LearnedCorpses, validate_config
+    assert KNIVES == {5908: 1, 7379: 2} and KNIVES_BEST_FIRST[0] == 7379
+    with pytest.raises(ValueError):
+        validate_config({"corpses": [{"id": 7379}]})
+    learned = LearnedCorpses()
+    learned.record(7379, 8141)
+    assert learned.snapshot() == {}
