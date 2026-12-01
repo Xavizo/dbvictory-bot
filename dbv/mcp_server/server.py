@@ -1952,7 +1952,7 @@ async def unlock_automation() -> Reply:
 
 @_tool
 async def configure_potions(config: dict) -> dict:
-    """Configure ordered healing rules (HP/Ki, item 10161/10160/8465, threshold, jitter, interval, cooldown, mode). Legacy potion fields remain supported until rules are saved. Does not enable it."""
+    """Configure ordered healing rules (HP/Ki, item 10161/10160/8465, threshold, jitter, interval, cooldown, mode, optional delay_min/delay_max: a random reaction delay in seconds, re-rolled for each use). Legacy potion fields remain supported until rules are saved. Does not enable it."""
     return await _async_update_action_config("auto_potions", config)
 
 

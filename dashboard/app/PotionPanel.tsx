@@ -8,14 +8,14 @@ import { toggleAction, updateActionConfig, setPotionDiagnostics, type ActionInfo
 
 const items = [{id:10161,name:"Special Health Potion"},{id:10160,name:"Special Ki Potion"},{id:8465,name:"Senzu"}];
 type Numeric = number | "";
-type Rule = {id:string;enabled:boolean;resource:"hp"|"ki";item_id:number;threshold:Numeric;jitter:Numeric;cooldown:Numeric|null;interval:Numeric;mode:"use"|"self"};
+type Rule = {id:string;enabled:boolean;resource:"hp"|"ki";item_id:number;threshold:Numeric;jitter:Numeric;cooldown:Numeric|null;interval:Numeric;delay_min?:Numeric;delay_max?:Numeric;mode:"use"|"self"};
 type Config = {shared_cooldown:Numeric;rules:Rule[]};
 function readConfig(config:ActionInfo["config"]):Config {
   const c=config ?? {};
-  return {shared_cooldown:c.shared_cooldown ?? 0,rules:Array.isArray(c.rules) ? c.rules.map((r:Rule)=>({...r})) :
+  return {shared_cooldown:c.shared_cooldown ?? 0,rules:Array.isArray(c.rules) ? c.rules.map((r:Rule)=>({delay_min:0,delay_max:0,...r})) :
     (["health","ki"] as const).map(kind=>({id:kind,enabled:c[`${kind}_enabled`] ?? true,resource:kind==="health" ? "hp" : "ki",
       item_id:kind==="health" ? 10161 : 10160,threshold:c[`${kind}_threshold`] ?? (kind==="health" ? 60 : 40),
-      jitter:c[`${kind}_jitter`] ?? 5,cooldown:c[`${kind}_cooldown`] ?? 0,interval:c[`${kind}_interval`] ?? 1,mode:c[`${kind}_mode`] ?? "use"}))};
+      jitter:c[`${kind}_jitter`] ?? 5,cooldown:c[`${kind}_cooldown`] ?? 0,interval:c[`${kind}_interval`] ?? 1,delay_min:0,delay_max:0,mode:c[`${kind}_mode`] ?? "use"}))};
 }
 export default function PotionPanel({action,diagnostics,paused,onRefresh}:{
   action:ActionInfo;diagnostics?:PotionDiagnosticState;paused:boolean;onRefresh:()=>void;
@@ -30,7 +30,7 @@ export default function PotionPanel({action,diagnostics,paused,onRefresh}:{
   const change=(id:string,patch:Partial<Rule>)=>{setConfig(c=>({...c,rules:c.rules.map(r=>r.id===id ? {...r,...patch} : r)}));setNotice("");};
   function add(item=10161) {
     setConfig(c=>({...c,rules:[...c.rules,{id:crypto.randomUUID(),enabled:false,resource:"hp",item_id:item,
-      threshold:item===8465 ? 30 : 60,jitter:0,cooldown:null,interval:1,mode:"use"}]}));setNotice("");
+      threshold:item===8465 ? 30 : 60,jitter:0,cooldown:null,interval:1,delay_min:0,delay_max:0,mode:"use"}]}));setNotice("");
   }
   function move(index:number,delta:number) {
     setConfig(c=>{const rules=[...c.rules];[rules[index],rules[index+delta]]=[rules[index+delta],rules[index]];return {...c,rules};});setNotice("");
@@ -70,6 +70,9 @@ export default function PotionPanel({action,diagnostics,paused,onRefresh}:{
           <span className="text-xs text-gray-400">{t("potions.range",{resource:r.resource==="hp" ? "HP" : "Ki"})}: {Math.max(1,Number(r.threshold)-Number(r.jitter))}–{Math.min(100,Number(r.threshold)+Number(r.jitter))}%</span>
           {([ ["interval",t("potions.interval"),.1,3600,"s"] ] as const).map(([key,label,min,max,unit])=><label key={key}>{label}
             <input className="rule-number" aria-label={t("potions.rule",{n:i+1,what:label})} type="number" min={min} max={max} step={.1} value={r[key]} onChange={e=>change(r.id,{[key]:e.target.value==="" ? "" : Number(e.target.value)})}/><span>{unit}</span></label>)}
+          <label title={t("potions.delayTitle")}>{t("potions.delay")}
+            <input className="rule-number" aria-label={t("potions.rule",{n:i+1,what:t("potions.delayMin")})} type="number" min={0} max={60} step={.1} value={r.delay_min ?? 0} onChange={e=>change(r.id,{delay_min:e.target.value==="" ? "" : Number(e.target.value)})}/>
+            <span>–</span><input className="rule-number" aria-label={t("potions.rule",{n:i+1,what:t("potions.delayMax")})} type="number" min={0} max={60} step={.1} value={r.delay_max ?? 0} onChange={e=>change(r.id,{delay_max:e.target.value==="" ? "" : Number(e.target.value)})}/><span>s</span></label>
           <label><input type="checkbox" aria-label={t("potions.rule",{n:i+1,what:t("potions.ownCooldownLower")})} checked={r.cooldown!==null} onChange={e=>change(r.id,{cooldown:e.target.checked ? Number(config.shared_cooldown) : null})}/> {t("potions.ownCooldown")}
             {r.cooldown!==null ? <><input className="rule-number" aria-label={t("potions.rule",{n:i+1,what:"cooldown"})} type="number" min={.1} max={3600} step={.1} value={r.cooldown} onChange={e=>change(r.id,{cooldown:e.target.value==="" ? "" : Number(e.target.value)})}/> s</> : <span>{t("potions.sharedValue",{value:config.shared_cooldown || "—"})}</span>}</label>
           <select aria-label={t("potions.rule",{n:i+1,what:t("potions.mode")})} value={r.mode} onChange={e=>change(r.id,{mode:e.target.value as Rule["mode"]})}><option value="use">{t("potions.useItem")}</option><option value="self">{t("potions.useSelf")}</option></select>
